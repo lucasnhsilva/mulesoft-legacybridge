@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd">
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="12a3afba-830d-491f-940a-1c76589735ed" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<flow name="legacybridgeFlow" doc:id="258df55b-76c0-416d-8f95-4673e99a3433" >
+		<http:listener doc:name="Listener" doc:id="78aaf937-8759-4e73-8010-0a49e9373ea3" config-ref="HTTP_Listener_config" path="/api/v1/health" allowedMethods="GET"/>
+	</flow>
+</mule>
