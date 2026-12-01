@@ -1,27 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http"
-	xmlns="http://www.mulesoft.org/schema/mule/core"
-	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+<mule xmlns:os="http://www.mulesoft.org/schema/mule/os" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
 http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
-http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/os http://www.mulesoft.org/schema/mule/os/current/mule-os.xsd">
 	<http:request-config name="HTTP_Request_configuration" doc:name="HTTP Request configuration" doc:id="a8bec756-af26-464c-8d13-66bf346d55a6" >
 		<http:request-connection host="127.0.0.1" port="3000" />
 	</http:request-config>
+	<os:object-store name="CustomerCache" doc:name="Object store" doc:id="c29a37aa-5917-408b-97bf-4e268a3dc891" persistent="false" entryTtl="60" expirationInterval="5" expirationIntervalUnit="SECONDS"/>
 	<flow name="customersFlow" doc:id="d201500c-de16-4785-9558-fad5734585fc" >
 		<http:listener doc:name="Listener" doc:id="c3a2f5f2-e2f5-4d50-9c4f-c6df2b83fe13" config-ref="HTTP_Listener_config" path="/api/v1/customers/{id}" allowedMethods="GET">
 			<http:response statusCode="#[vars.httpStatus default 200]" />
 		</http:listener>
-		<http:request method="GET" doc:name="Request" doc:id="3e270ff3-328e-4ef8-80fc-cba782244d96" config-ref="HTTP_Request_configuration" path="/legacy/customers/{id}">
-			<http:uri-params ><![CDATA[#[output application/java
+		<set-variable value="#[attributes.uriParams.id]" doc:name="Set Variable" doc:id="11914c89-64b4-4e3d-a4a8-62bdb8630e3d" variableName="customerId"/>
+		<os:retrieve doc:name="Retrieve" doc:id="2a9fc2c1-41c4-4b07-9876-9a331c568cb9" key="#[vars.customerId]" objectStore="CustomerCache" target="cachedCustomer">
+			<os:default-value ><![CDATA[#[{}]]]></os:default-value>
+		</os:retrieve>
+		<choice doc:name="Choice" doc:id="f56d8ea3-e0a0-433e-9339-b4ad64423e74" >
+			<when expression="#[!isEmpty(vars.cachedCustomer)]">
+				<ee:transform doc:name="Transform Message" doc:id="925baaef-f07c-401c-9672-38dd4d72893b" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+vars.cachedCustomer]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</when>
+			<otherwise >
+				<http:request method="GET" doc:name="Request" doc:id="3e270ff3-328e-4ef8-80fc-cba782244d96" config-ref="HTTP_Request_configuration" path="/legacy/customers/{id}">
+			<http:uri-params><![CDATA[#[output application/java
 ---
 {
 	"id" : attributes.uriParams.id
 }]]]></http:uri-params>
 		</http:request>
-		<ee:transform doc:name="Transform Message" doc:id="2e5fcfb9-b5eb-4f57-b993-80cecaf0c294" >
-			<ee:message >
-				<ee:set-payload ><![CDATA[%dw 2.0
+				<ee:transform doc:name="Transform Message" doc:id="2e5fcfb9-b5eb-4f57-b993-80cecaf0c294">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
 output application/json
 ---
 {
@@ -30,6 +48,11 @@ output application/json
 }]]></ee:set-payload>
 			</ee:message>
 		</ee:transform>
+				<os:store doc:name="Store" doc:id="19c9f81c-e838-484c-9608-22b1911bc158" key="#[vars.customerId]" objectStore="CustomerCache">
+			<os:value><![CDATA[#[payload as Object]]]></os:value>
+		</os:store>
+			</otherwise>
+		</choice>
 		<error-handler >
 			<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="2f841d4f-6181-4854-a8c0-85ed9bc74a0b" type="HTTP:NOT_FOUND">
 				<set-variable value="#[404]" doc:name="Set Variable" doc:id="b35dc191-8ed6-4245-899a-b44dca953bf5" variableName="httpStatus"/>
