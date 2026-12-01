@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<http:request-config name="HTTP_Request_configuration" doc:name="HTTP Request configuration" doc:id="a8bec756-af26-464c-8d13-66bf346d55a6" >
+		<http:request-connection host="127.0.0.1" port="3000" />
+	</http:request-config>
+	<flow name="customersFlow" doc:id="d201500c-de16-4785-9558-fad5734585fc" >
+		<http:listener doc:name="Listener" doc:id="c3a2f5f2-e2f5-4d50-9c4f-c6df2b83fe13" config-ref="HTTP_Listener_config" path="/api/v1/customers/{id}" allowedMethods="GET">
+			<http:response statusCode="#[vars.httpStatus default 200]" />
+		</http:listener>
+		<http:request method="GET" doc:name="Request" doc:id="3e270ff3-328e-4ef8-80fc-cba782244d96" config-ref="HTTP_Request_configuration" path="/legacy/customers/{id}">
+			<http:uri-params ><![CDATA[#[output application/java
+---
+{
+	"id" : attributes.uriParams.id
+}]]]></http:uri-params>
+		</http:request>
+		<ee:transform doc:name="Transform Message" doc:id="2e5fcfb9-b5eb-4f57-b993-80cecaf0c294" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	id : payload.COD_CLI,
+	name : payload.NOM_CLI
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<error-handler >
+			<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="2f841d4f-6181-4854-a8c0-85ed9bc74a0b" type="HTTP:NOT_FOUND">
+				<set-variable value="#[404]" doc:name="Set Variable" doc:id="b35dc191-8ed6-4245-899a-b44dca953bf5" variableName="httpStatus"/>
+				<ee:transform doc:name="Transform Message" doc:id="8cda951a-dd62-4093-9a9c-b0c30682862d" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+  code: "CUSTOMER_NOT_FOUND",
+  message: "Cliente não encontrado."
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</on-error-continue>
+			<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="1a964f66-059e-4763-85eb-36123df51918" type="HTTP:CONNECTIVITY">
+				<set-variable value="#[503]" doc:name="Set Variable" doc:id="dc90bc64-99fe-42f1-82be-e4e9216710e4" variableName="httpStatus"/>
+				<ee:transform doc:name="Transform Message" doc:id="5a32d129-80ed-44fe-8579-385f1a42aed9" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	code: "LEGACY_UNAVAILABLE",
+	message: "O sistema de clientes está temporariamente indisponível"
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</on-error-continue>
+		</error-handler>
+	</flow>
+</mule>

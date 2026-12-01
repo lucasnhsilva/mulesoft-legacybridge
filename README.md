@@ -11,18 +11,18 @@ Projeto de aprendizado em MuleSoft que simula a modernização da API de cliente
 ## Estado atual
 
 - Projeto criado no Anypoint Studio com Mule Server **4.8.12 EE**. O descritor do projeto declara compatibilidade com **Java 17**.
-- O HTTP Listener já está configurado para `GET /api/v1/health` na porta `8081`. Falta adicionar o **Transform Message** com a resposta JSON e validar a execução local.
-- O mock NestJS e a consulta de clientes estão planejados para depois do primeiro teste HTTP.
+- O `GET /api/v1/health` foi validado localmente com HTTP 200 e resposta JSON.
+- O mock NestJS está em `legacy-api-mock/`. A consulta de clientes pelo Mule é a próxima etapa.
 
 ## Primeiro teste local
 
-Depois de adicionar o **Transform Message**, execute o projeto com **Run As → Mule Application** no Anypoint Studio. Quando a aplicação subir, use este comando no PowerShell.
+Execute o projeto com **Run As → Mule Application** no Anypoint Studio. Quando a aplicação subir, use este comando no PowerShell.
 
 ```powershell
 curl.exe -i http://localhost:8081/api/v1/health
 ```
 
-Resposta esperada após completar o fluxo: **HTTP 200** com este JSON.
+O fluxo responde com **HTTP 200** e este JSON.
 
 ```json
 {
@@ -31,6 +31,24 @@ Resposta esperada após completar o fluxo: **HTTP 200** com este JSON.
   "version": "1.0.0"
 }
 ```
+
+## API legada simulada
+
+Com Node.js 20 ou superior, rode os comandos abaixo na raiz do projeto para iniciar o mock NestJS.
+
+```powershell
+cd legacy-api-mock
+npm.cmd install
+npm.cmd start
+```
+
+Em outro terminal, consulte o mock diretamente.
+
+```powershell
+curl.exe -i http://127.0.0.1:3000/legacy/customers/1001
+```
+
+O mock devolve `COD_CLI` e `NOM_CLI` para os IDs fictícios `1001` e `1002`. Outros IDs retornam HTTP 404 com `COD_ERR` e `MSG_ERR`. A próxima prática é consumir esse endpoint com o HTTP Request do Mule.
 
 ## Roteiro de integração
 
